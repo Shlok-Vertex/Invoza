@@ -1,0 +1,78 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global safety net default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isInvoiceOwner() {
+      return isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // Validation functions
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // User shape validator
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'name'])
+        && data.keys().size() >= 3
+        && data.uid is string && data.uid.size() <= 128
+        && data.email is string && data.email.size() <= 128
+        && data.name is string && data.name.size() <= 128;
+    }
+
+    // Invoice shape validator (checking critical fields and sizes)
+    function isValidInvoice(data) {
+      return data.keys().hasAll(['id', 'userId', 'invoiceNumber', 'date', 'dueDate', 'status', 'companyInfo', 'clientInfo', 'items', 'discount', 'discountType', 'shipping', 'currencyCode', 'themeId'])
+        && data.id is string && data.id.size() <= 128
+        && data.userId is string && data.userId == request.auth.uid
+        && data.invoiceNumber is string && data.invoiceNumber.size() <= 100
+        && data.date is string && data.date.size() <= 32
+        && data.dueDate is string && data.dueDate.size() <= 32
+        && data.status is string && (data.status == 'draft' || data.status == 'sent' || data.status == 'paid' || data.status == 'overdue')
+        && data.discount is number
+        && data.discountType is string && (data.discountType == 'percentage' || data.discountType == 'flat')
+        && data.shipping is number
+        && data.currencyCode is string && data.currencyCode.size() <= 10
+        && data.themeId is string && data.themeId.size() <= 32;
+    }
+
+    // Match rules for user profiles
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUserProfile(incoming());
+      allow update: if isOwner(userId) && isValidUserProfile(incoming())
+                     && incoming().uid == existing().uid;
+    }
+
+    // Match rules for invoices
+    match /invoices/{invoiceId} {
+      allow get, delete: if isInvoiceOwner();
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(invoiceId) && isValidInvoice(incoming());
+      allow update: if isInvoiceOwner() && isValidInvoice(incoming())
+                     && incoming().userId == existing().userId
+                     && incoming().id == existing().id;
+    }
+  }
+}

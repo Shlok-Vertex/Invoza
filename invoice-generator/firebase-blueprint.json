@@ -1,0 +1,52 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile store for registering billing identities on Invoza",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Authenticated Firebase user unique ID" },
+        "email": { "type": "string", "format": "email", "description": "Email address of user" },
+        "name": { "type": "string", "description": "The user's descriptive full display name" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp" }
+      },
+      "required": ["uid", "email", "name"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "An invoice statement generated inside Invoza",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string", "description": "UID of the owner of this invoice" },
+        "invoiceNumber": { "type": "string" },
+        "date": { "type": "string" },
+        "dueDate": { "type": "string" },
+        "status": { "type": "string", "enum": ["draft", "sent", "paid", "overdue"] },
+        "companyInfo": { "type": "object" },
+        "clientInfo": { "type": "object" },
+        "items": { "type": "array" },
+        "discount": { "type": "number" },
+        "discountType": { "type": "string", "enum": ["percentage", "flat"] },
+        "shipping": { "type": "number" },
+        "notes": { "type": "string" },
+        "paymentTerms": { "type": "string" },
+        "currencyCode": { "type": "string" },
+        "themeId": { "type": "string" },
+        "signatureText": { "type": "string" },
+        "signatureStyle": { "type": "string" }
+      },
+      "required": ["id", "userId", "invoiceNumber", "date", "dueDate", "status", "companyInfo", "clientInfo", "items", "discount", "discountType", "shipping", "currencyCode", "themeId"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Stores user registration names and emails"
+    },
+    "/invoices/{invoiceId}": {
+      "schema": "Invoice",
+      "description": "Collection of invoices where each document has a userId field indicating ownership"
+    }
+  }
+}
